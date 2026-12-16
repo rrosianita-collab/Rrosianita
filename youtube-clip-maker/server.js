@@ -13,6 +13,7 @@ fs.mkdirSync(TMP, { recursive: true });
 
 app.use(express.static(path.join(__dirname, "public")));
 app.use(express.json());
+app.get("/healthz", (_req, res) => res.json({ ok: true }));
 
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, TMP),
@@ -76,4 +77,4 @@ app.use((err, _req, res, _next) => {
   res.status(400).json({ error: err.message || "Permintaan tidak valid." });
 });
 
-app.listen(PORT, () => console.log(`YouTube Clip Maker berjalan di http://localhost:${PORT}`));
+app.listen(PORT, "0.0.0.0", () => console.log(`YouTube Clip Maker berjalan di port ${PORT}`));

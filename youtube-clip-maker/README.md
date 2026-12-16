@@ -30,3 +30,14 @@ Buka http://localhost:3000
 
 ## Catatan produksi
 Contoh ini ditujukan sebagai starter lokal. Sebelum dipublikasikan ke internet, tambahkan autentikasi, rate limiting, batas penyimpanan, antrean pekerjaan, validasi durasi/ukuran, pembersihan file berkala, HTTPS, dan kebijakan privasi. Jangan menerima URL arbitrer untuk di-fetch oleh server; hal itu dapat menimbulkan risiko SSRF.
+
+## Deployment (server Node.js + FFmpeg)
+Aplikasi ini bukan situs statis, jadi GitHub Pages tidak dapat menjalankan backend-nya. Gunakan layanan hosting yang dapat menjalankan container atau server Node.js dengan FFmpeg.
+
+`Dockerfile` yang tersedia memasang Node.js dan FFmpeg, menjalankan aplikasi sebagai pengguna non-root, dan membaca port dari environment variable `PORT` (default 3000). Jika repository berisi aplikasi ini di subfolder, atur root directory layanan hosting ke `youtube-clip-maker`. Health check tersedia di `/healthz`.
+
+Contoh lokal dengan Docker:
+```bash
+docker build -t youtube-clip-maker .
+docker run --rm -p 3000:3000 youtube-clip-maker
+```
