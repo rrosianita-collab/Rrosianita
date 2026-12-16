@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090d18">
+  <title>YouTube Clip Maker</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="top">
+      <div class="brand"><span class="logo">▶</span><span>Clip<span class="accent">Forge</span></span></div>
+      <span class="status"><i></i> VIDEO EDITOR</span>
+    </header>
+
+    <section class="hero">
+      <p class="eyebrow">POTONG VIDEO DENGAN MUDAH</p>
+      <h1>Buat clip video<br><span class="gradient">dalam hitungan detik.</span></h1>
+      <p class="sub">Atur titik mulai, tentukan durasi, pilih format, lalu unduh hasilnya sebagai MP4.</p>
+    </section>
+
+    <section class="panel">
+      <form id="clipForm">
+        <label class="label" for="youtubeUrl">LINK YOUTUBE <span class="optional">OPSIONAL · UNTUK REFERENSI/PREVIEW</span></label>
+        <div class="urlrow">
+          <input id="youtubeUrl" type="url" placeholder="https://www.youtube.com/watch?v=..." autocomplete="url">
+          <button type="button" class="secondary" id="previewBtn">Preview</button>
+        </div>
+        <div id="preview" class="preview hidden"></div>
+        <p class="hint">Link YouTube tidak diunduh langsung. Untuk membuat MP4, unggah file video milikmu atau yang kamu punya izin untuk edit.</p>
+
+        <label class="label" for="videoFile">FILE VIDEO <span class="required">WAJIB</span></label>
+        <label class="upload" for="videoFile" id="dropZone">
+          <span class="uploadIcon">↑</span>
+          <strong id="fileName">Pilih atau tarik file video ke sini</strong>
+          <small>MP4, MOV, WEBM, dan format video lain · Maks. 1 GB</small>
+          <input id="videoFile" name="video" type="file" accept="video/*" required>
+        </label>
+
+        <div class="fields">
+          <div>
+            <label class="label" for="start">WAKTU MULAI (DETIK)</label>
+            <input id="start" name="start" type="number" min="0" step="0.1" value="0" required>
+            <small class="fieldHint">Contoh: 65 = 01:05</small>
+          </div>
+          <div>
+            <label class="label" for="duration">DURASI CLIP (DETIK)</label>
+            <input id="duration" name="duration" type="number" min="1" max="600" step="1" value="30" required>
+            <small class="fieldHint">Maksimal 10 menit</small>
+          </div>
+        </div>
+
+        <label class="label">FORMAT VIDEO</label>
+        <div class="formats">
+          <label class="formatOption selected"><input type="radio" name="format" value="vertical" checked><span class="phoneIcon">▯</span><b>9:16 Vertikal</b><small>TikTok / Reels / Shorts</small></label>
+          <label class="formatOption"><input type="radio" name="format" value="horizontal"><span class="wideIcon">▱</span><b>16:9 Horizontal</b><small>YouTube / layar lebar</small></label>
+        </div>
+
+        <button class="primary" id="submitBtn" type="submit"><span>✂</span> BUAT VIDEO CLIP</button>
+        <div id="message" class="message hidden" role="status"></div>
+      </form>
+    </section>
+    <footer>ClipForge · Gunakan hanya video yang kamu miliki atau berizin untuk diolah.</footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
