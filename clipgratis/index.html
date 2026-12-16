@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#08090b">
+<title>ClipGratis — Pemotong Video</title>
+<style>
+:root{color-scheme:dark;--bg:#08090b;--panel:#202226;--muted:#92959c;--white:#f7f7f8;--line:#303238;--accent:#b7f4e7}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--white);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{height:76px;border-bottom:1px solid #191b20;display:flex;align-items:center;justify-content:space-between;padding:0 max(22px,calc((100% - 1040px)/2));position:sticky;top:0;background:#08090bf2;z-index:5}
+.brand{display:flex;align-items:center;gap:12px;font-size:23px;font-weight:750}.logo{width:38px;height:38px;border:3px solid white;border-radius:13px;display:grid;place-items:center;font-size:22px}
+.pill{border:1px solid #555;border-radius:30px;padding:9px 16px;color:#fff;font-size:13px}
+main{max-width:850px;margin:0 auto;padding:42px 20px 70px;text-align:center}
+.eyebrow{color:#9da1a8;font-size:13px;font-weight:700;letter-spacing:1.3px}
+h1{font-size:clamp(34px,7vw,56px);line-height:1.08;letter-spacing:-1.8px;margin:16px 0}
+h1 span{background:linear-gradient(100deg,#d5fff4,#fff,#c8d9ff);color:#111;padding:3px 12px;border-radius:30px;display:inline-block}
+.sub{color:#a4a6ad;font-size:17px;max-width:650px;margin:18px auto 30px}
+.tabs{display:flex;gap:8px;justify-content:center;margin:0 auto 14px;max-width:620px}
+.tab{background:transparent;border:1px solid var(--line);color:#aaa;border-radius:30px;padding:10px 17px;cursor:pointer}
+.tab.active{background:#fff;color:#111;border-color:#fff}
+.inputbox{display:flex;align-items:center;gap:10px;background:#25272b;border-radius:24px;padding:10px 17px;margin:0 auto 12px;max-width:720px}
+.inputbox input{background:transparent;border:0;outline:0;color:white;font:inherit;width:100%;padding:8px 0}
+input::placeholder{color:#999}
+.primary,.secondary{border:0;border-radius:30px;padding:15px 26px;font:inherit;font-weight:650;cursor:pointer}
+.primary{background:#fff;color:#090909}.secondary{background:transparent;color:white;border:1px solid #3c3e44}
+.actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:16px auto 24px}
+.panel{max-width:720px;margin:22px auto;background:#121418;border:1px solid #24272d;border-radius:20px;padding:20px;text-align:left}
+.panel h2{font-size:18px;margin:0 0 14px}
+.drop{border:1px dashed #555b64;border-radius:16px;padding:23px;text-align:center;color:#b9bbc1;cursor:pointer}
+.drop input{display:none}
+video{width:100%;max-height:340px;background:#000;border-radius:14px;margin-top:15px}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+label{display:block;color:#aeb1b8;font-size:13px;margin-bottom:6px}
+.field input{width:100%;background:#22252a;border:1px solid #393d45;border-radius:11px;color:#fff;padding:12px;font:inherit}
+.status{color:#aeb1b8;font-size:13px;min-height:22px;margin-top:12px}
+.download{display:none;text-align:center;margin-top:15px}
+.download a{display:inline-block;background:var(--accent);color:#07110e;text-decoration:none;font-weight:750;padding:12px 20px;border-radius:24px}
+.note{font-size:12px;color:#858991;max-width:700px;margin:20px auto}
+.features{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;max-width:720px;margin:28px auto}
+.feature{border:1px solid #24272d;background:#101216;border-radius:15px;padding:16px;text-align:left;font-size:13px;color:#a9abb1}
+.feature b{display:block;color:#fff;font-size:14px;margin-bottom:4px}
+footer{color:#737780;text-align:center;padding:20px;border-top:1px solid #1b1d22;font-size:12px}
+@media(max-width:560px){header{height:65px;padding:0 17px}.brand{font-size:20px}main{padding:34px 15px 50px}.sub{font-size:15px}.controls{grid-template-columns:1fr}.features{grid-template-columns:1fr}.panel{padding:15px}.actions>*{flex:1}}
+</style></head>
+<body>
+<header><div class="brand"><div class="logo">▶</div> ClipGratis</div><div class="pill">GRATIS • Tanpa langganan</div></header>
+<main>
+<div class="eyebrow">ALAT POTONG VIDEO GRATIS</div>
+<h1>Ubah video panjang jadi<br><span>klip pendek</span></h1>
+<p class="sub">Pilih video dari perangkat, tentukan bagian yang ingin dipotong, lalu unduh hasilnya. Sederhana dan nyaman dipakai di HP.</p>
+<div class="tabs"><button class="tab active" id="uploadTab">Upload video</button><button class="tab" id="linkTab">Link YouTube</button></div>
+<section class="panel" style="margin-top:0">
+<div id="uploadArea">
+<h2>📁 Pilih video dari perangkat</h2>
+<label class="drop" for="fileInput">＋<br><b>Ketuk untuk memilih video</b><br><small>MP4, WebM, atau video yang didukung browser</small><input id="fileInput" type="file" accept="video/*"></label>
+</div>
+<div id="linkArea" hidden>
+<h2>🔗 Tempel link YouTube</h2>
+<div class="inputbox" style="margin:0"><input id="ytLink" type="url" placeholder="https://www.youtube.com/watch?v=..."></div>
+<p class="note" style="text-align:left;margin-bottom:0">Link YouTube belum dapat diproses langsung di versi gratis ini. Untuk menghindari layanan berbayar, unggah file video yang sudah Anda miliki. Gunakan hanya video yang Anda punya hak untuk edit.</p>
+</div>
+<video id="preview" controls playsinline hidden></video>
+<div class="controls" id="trimControls" hidden>
+<div class="field"><label for="start">Waktu mulai (detik)</label><input id="start" type="number" min="0" step="0.1" value="0"></div>
+<div class="field"><label for="duration">Durasi klip (detik)</label><input id="duration" type="number" min="1" step="0.1" value="30"></div>
+</div>
+<div class="actions" style="margin-bottom:0"><button class="primary" id="makeClip" disabled>✂ Buat klip</button><button class="secondary" id="reset">Atur ulang</button></div>
+<div class="status" id="status" role="status">Pilih video untuk mulai.</div>
+<div class="download" id="download"><a id="downloadLink" download="klip-video.webm">⬇ Unduh klip</a></div>
+</section>
+<div class="features">
+<div class="feature"><b>⚡ Praktis</b>Potong bagian video sesuai waktu yang Anda tentukan.</div>
+<div class="feature"><b>📱 Ramah HP</b>Tampilan responsif untuk Android dan desktop.</div>
+<div class="feature"><b>🔒 Lokal di perangkat</b>Video yang diunggah diproses di browser Anda.</div>
+</div>
+<p class="note">Catatan: pemotongan dilakukan dengan merekam pemutaran video secara real-time. Dukungan format hasil bergantung pada browser. Jangan tutup halaman selama proses berlangsung. Ini bukan editor AI otomatis seperti OpusClip.</p>
+</main>
+<footer>ClipGratis • Alat sederhana, tanpa pembayaran dan tanpa akun.</footer>
+<script>
+const $=id=>document.getElementById(id);
+let fileURL=null, outputURL=null, mediaRecorder=null, chunks=[], stopTimer=null;
+const setStatus=t=>$('status').textContent=t;
+$('uploadTab').onclick=()=>{ $('uploadTab').classList.add('active');$('linkTab').classList.remove('active');$('uploadArea').hidden=false;$('linkArea').hidden=true; };
+$('linkTab').onclick=()=>{ $('linkTab').classList.add('active');$('uploadTab').classList.remove('active');$('uploadArea').hidden=true;$('linkArea').hidden=false; };
+$('ytLink').addEventListener('change',()=>setStatus('Untuk saat ini, gunakan upload file video. Link YouTube tidak bisa dipotong langsung di browser ini.'));
+$('fileInput').onchange=e=>{
+ const f=e.target.files[0];if(!f)return;
+ if(fileURL)URL.revokeObjectURL(fileURL);fileURL=URL.createObjectURL(f);
+ $('preview').src=fileURL;$('preview').hidden=false;$('trimControls').hidden=false;$('makeClip').disabled=false;
+ $('preview').onloadedmetadata=()=>{ $('duration').max=Math.max(1,$('preview').duration);$('start').max=Math.max(0,$('preview').duration-1);setStatus('Video siap. Durasi video: '+$('preview').duration.toFixed(1)+' detik.'); };
+ $('download').style.display='none';
+};
+$('makeClip').onclick=async()=>{
+ const v=$('preview'), start=Math.max(0,Number($('start').value)||0), dur=Math.max(1,Number($('duration').value)||1);
+ if(!v.src||!Number.isFinite(v.duration)){setStatus('Pilih video terlebih dahulu.');return}
+ if(start>=v.duration){setStatus('Waktu mulai melebihi durasi video.');return}
+ const actual=Math.min(dur,v.duration-start);
+ const stream=v.captureStream?v.captureStream():v.mozCaptureStream?v.mozCaptureStream():null;
+ if(!stream){setStatus('Browser ini belum mendukung pemotongan video. Coba Chrome terbaru.');return}
+ const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported(x));
+ if(!mime){setStatus('Perekam video tidak didukung browser ini.');return}
+ if(outputURL)URL.revokeObjectURL(outputURL);chunks=[];v.pause();v.currentTime=start;
+ await new Promise(resolve=>{const fn=()=>{v.removeEventListener('seeked',fn);resolve()};v.addEventListener('seeked',fn);});
+ try{mediaRecorder=new MediaRecorder(stream,{mimeType:mime});}catch(e){setStatus('Tidak bisa memulai perekaman di browser ini.');return}
+ mediaRecorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+ mediaRecorder.onstop=()=>{
+  const blob=new Blob(chunks,{type:mime});outputURL=URL.createObjectURL(blob);
+  $('downloadLink').href=outputURL;$('downloadLink').download='klip-gratis.webm';$('download').style.display='block';
+  setStatus('Selesai! Klip siap diunduh.');
+  stream.getTracks().forEach(t=>t.stop());v.pause();
+ };
+ mediaRecorder.start();v.play().then(()=>setStatus('Sedang membuat klip… jangan pindah halaman.'));
+ stopTimer=setTimeout(()=>{v.pause();if(mediaRecorder.state!=='inactive')mediaRecorder.stop()},actual*1000);
+ v.onended=()=>{clearTimeout(stopTimer);if(mediaRecorder&&mediaRecorder.state!=='inactive')mediaRecorder.stop()};
+};
+$('reset').onclick=()=>{
+ clearTimeout(stopTimer);if(mediaRecorder&&mediaRecorder.state!=='inactive')mediaRecorder.stop();
+ $('fileInput').value='';$('preview').pause();$('preview').removeAttribute('src');$('preview').load();$('preview').hidden=true;$('trimControls').hidden=true;$('makeClip').disabled=true;$('download').style.display='none';
+ if(fileURL)URL.revokeObjectURL(fileURL);if(outputURL)URL.revokeObjectURL(outputURL);fileURL=outputURL=null;setStatus('Pilih video untuk mulai.');
+};
+</script></body></html>
