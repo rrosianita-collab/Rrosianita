@@ -15,7 +15,7 @@ main{max-width:850px;margin:0 auto;padding:42px 20px 70px;text-align:center}
 h1{font-size:clamp(34px,7vw,56px);line-height:1.08;letter-spacing:-1.8px;margin:16px 0}
 h1 span{background:linear-gradient(100deg,#d5fff4,#fff,#c8d9ff);color:#111;padding:3px 12px;border-radius:30px;display:inline-block}
 .sub{color:#a4a6ad;font-size:17px;max-width:650px;margin:18px auto 30px}
-.tabs{display:flex;gap:8px;justify-content:center;margin:0 auto 14px;max-width:620px}
+.tabs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:0 auto 14px;max-width:720px}
 .tab{background:transparent;border:1px solid var(--line);color:#aaa;border-radius:30px;padding:10px 17px;cursor:pointer}
 .tab.active{background:#fff;color:#111;border-color:#fff}
 .inputbox{display:flex;align-items:center;gap:10px;background:#25272b;border-radius:24px;padding:10px 17px;margin:0 auto 12px;max-width:720px}
@@ -49,12 +49,18 @@ footer{color:#737780;text-align:center;padding:20px;border-top:1px solid #1b1d22
 <main>
 <div class="eyebrow">ALAT POTONG VIDEO GRATIS</div>
 <h1>Ubah video panjang jadi<br><span>klip pendek</span></h1>
-<p class="sub">Pilih video dari perangkat, tentukan bagian yang ingin dipotong, lalu unduh hasilnya. Sederhana dan nyaman dipakai di HP.</p>
-<div class="tabs"><button class="tab active" id="uploadTab" type="button">Upload video</button><button class="tab" id="linkTab" type="button">Link YouTube</button></div>
+<p class="sub">Upload video, tempel link file video langsung, tentukan bagian yang ingin dipotong, lalu unduh hasilnya. Sederhana dan nyaman dipakai di HP.</p>
+<div class="tabs"><button class="tab active" id="uploadTab" type="button">Upload video</button><button class="tab" id="directTab" type="button">Link video langsung</button><button class="tab" id="linkTab" type="button">Link YouTube</button></div>
 <section class="panel" style="margin-top:0">
 <div id="uploadArea">
 <h2>📁 Pilih video dari perangkat</h2>
 <label class="drop" for="fileInput">＋<br><b>Ketuk untuk memilih video</b><br><small>MP4, WebM, atau video yang didukung browser</small><input id="fileInput" type="file" accept="video/*"></label>
+</div>
+<div id="directArea" hidden>
+<h2>🔗 Tempel link file video langsung</h2>
+<div class="inputbox" style="margin:0"><input id="directLink" type="url" inputmode="url" autocomplete="url" placeholder="https://contoh.com/video-saya.mp4"></div>
+<div class="actions"><button class="secondary" id="loadDirect" type="button">Muat video</button></div>
+<p class="note" style="text-align:left;margin-bottom:0">Hanya link HTTPS ke file video langsung (MP4, WebM, atau MOV) milik Anda atau yang diberi izin, dari server yang mengizinkan akses browser (CORS). Link halaman YouTube, TikTok, Instagram, Facebook, X, dan platform lain tidak bisa diunduh atau dipotong di sini — gunakan upload file. Maksimal 200 MB.</p>
 </div>
 <div id="linkArea" hidden>
 <h2>🔗 Tempel link YouTube</h2>
@@ -75,7 +81,7 @@ footer{color:#737780;text-align:center;padding:20px;border-top:1px solid #1b1d22
 <div class="features">
 <div class="feature"><b>⚡ Praktis</b>Potong bagian video sesuai waktu yang Anda tentukan.</div>
 <div class="feature"><b>📱 Ramah HP</b>Tampilan responsif untuk Android dan desktop.</div>
-<div class="feature"><b>🔒 Lokal di perangkat</b>Video yang diunggah diproses di browser Anda.</div>
+<div class="feature"><b>🔒 Lokal di perangkat</b>Video yang diunggah atau dimuat dari link file langsung diproses di browser Anda.</div>
 </div>
 <p class="note">Catatan: pemotongan dilakukan dengan merekam pemutaran video secara real-time. Dukungan format hasil bergantung pada browser. Jangan tutup halaman selama proses berlangsung. Ini bukan editor AI otomatis seperti OpusClip.</p>
 </main>
@@ -83,20 +89,25 @@ footer{color:#737780;text-align:center;padding:20px;border-top:1px solid #1b1d22
 <script>
 const $=id=>document.getElementById(id);
 const v=$('preview');
-let fileURL=null, outputURL=null, mediaRecorder=null, chunks=[], stopTimer=null, recording=false, cancelled=false, activeStream=null, videoReady=false, currentTab='upload';
+let fileURL=null, outputURL=null, mediaRecorder=null, chunks=[], stopTimer=null, recording=false, cancelled=false, activeStream=null, videoReady=false, currentTab='upload', loadingDirect=false, directAbort=null;
 const setStatus=t=>$('status').textContent=t;
 function refreshView(){
-  const upload=currentTab==='upload';
-  $('uploadTab').classList.toggle('active',upload); $('linkTab').classList.toggle('active',!upload);
-  $('uploadArea').hidden=!upload; $('linkArea').hidden=upload;
-  v.hidden=!(upload&&videoReady); $('trimControls').hidden=!(upload&&videoReady);
-  $('makeClip').hidden=!upload; $('makeClip').disabled=recording||!videoReady;
-  if(!upload) $('download').style.display='none';
+  const youtube=currentTab==='link';
+  $('uploadTab').classList.toggle('active',currentTab==='upload');
+  $('directTab').classList.toggle('active',currentTab==='direct');
+  $('linkTab').classList.toggle('active',youtube);
+  $('uploadArea').hidden=currentTab!=='upload';
+  $('directArea').hidden=currentTab!=='direct';
+  $('linkArea').hidden=!youtube;
+  v.hidden=!(!youtube&&videoReady); $('trimControls').hidden=!(!youtube&&videoReady);
+  $('makeClip').hidden=youtube; $('makeClip').disabled=recording||loadingDirect||!videoReady;
+  if(youtube) $('download').style.display='none';
   else if(outputURL) $('download').style.display='block';
 }
-function showTab(tab){ if(recording)return; currentTab=tab; refreshView();
-  setStatus(tab==='link'?'Tempel link YouTube untuk melihat preview. Pemotongan tetap melalui upload file.':videoReady?'Video siap dipotong.':'Pilih video untuk mulai.'); }
+function showTab(tab){ if(recording||loadingDirect)return; currentTab=tab; refreshView();
+  setStatus(tab==='link'?'Tempel link YouTube untuk melihat preview. Pemotongan tetap melalui upload file atau link file langsung.':tab==='direct'?(videoReady?'Video siap dipotong.':'Tempel link file video langsung (MP4/WebM/MOV), lalu ketuk Muat video.'):videoReady?'Video siap dipotong.':'Pilih video untuk mulai.'); }
 $('uploadTab').onclick=()=>showTab('upload');
+$('directTab').onclick=()=>showTab('direct');
 $('linkTab').onclick=()=>showTab('link');
 function youtubeID(value){
   let u; try{u=new URL(value.trim())}catch{return null}
@@ -128,23 +139,85 @@ $('showYoutube').onclick=showYoutube;
 $('ytLink').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();showYoutube()}});
 $('ytLink').addEventListener('change',showYoutube);
 function clearOutput(){ if(outputURL)URL.revokeObjectURL(outputURL); outputURL=null; $('download').style.display='none'; $('downloadLink').removeAttribute('href'); }
-$('fileInput').onchange=e=>{
-  const f=e.target.files[0]; if(!f)return;
-  if(f.type&&!f.type.startsWith('video/')){setStatus('File yang dipilih bukan video.');e.target.value='';return}
+function loadVideoBlob(blob){
   clearOutput(); videoReady=false; refreshView();
-  if(fileURL)URL.revokeObjectURL(fileURL); fileURL=URL.createObjectURL(f);
+  if(fileURL)URL.revokeObjectURL(fileURL); fileURL=URL.createObjectURL(blob);
   v.onloadedmetadata=()=>{
     if(!Number.isFinite(v.duration)||v.duration<=0){setStatus('Durasi video tidak dapat dibaca. Coba file video lain.');return}
     videoReady=true; $('start').value=0; $('start').max=Math.max(0,v.duration-0.1);
     $('duration').max=v.duration; $('duration').value=Math.min(30,v.duration);
-    refreshView(); setStatus('Video siap. Durasi video: '+v.duration.toFixed(1)+' detik.');
+    refreshView(); setStatus('Video siap dipotong. Durasi video: '+v.duration.toFixed(1)+' detik.');
   };
-  v.onerror=()=>{videoReady=false;refreshView();setStatus('Video tidak dapat dibuka browser ini. Coba MP4 atau WebM lain.')};
+  v.onerror=()=>{videoReady=false;refreshView();setStatus('Video tidak dapat dibuka browser ini. Coba MP4 atau WebM lain, atau upload filenya langsung.')};
   v.src=fileURL; v.load(); setStatus('Memuat video…');
+}
+$('fileInput').onchange=e=>{
+  const f=e.target.files[0]; if(!f)return;
+  if(f.type&&!f.type.startsWith('video/')){setStatus('File yang dipilih bukan video.');e.target.value='';return}
+  loadVideoBlob(f);
 };
+const PLATFORM_HOSTS=['youtube.com','youtu.be','youtube-nocookie.com','tiktok.com','instagram.com','facebook.com','fb.watch','fb.com','x.com','twitter.com','twitch.tv','vimeo.com','dailymotion.com','snapchat.com','reddit.com','threads.net','pinterest.com'];
+const PLATFORM_MSG='Link halaman platform tidak bisa diunduh atau dipotong di sini. Gunakan tab Upload video, atau tempel link file video langsung (MP4/WebM/MOV) milik Anda. Untuk YouTube, gunakan tab Link YouTube hanya untuk preview.';
+function directLinkError(value){
+  let u; try{u=new URL((value||'').trim())}catch{return 'Link tidak valid. Tempel link HTTPS file video langsung, misalnya berakhiran .mp4, .webm, atau .mov.'}
+  const host=u.hostname.toLowerCase();
+  if(PLATFORM_HOSTS.some(h=>host===h||host.endsWith('.'+h))) return PLATFORM_MSG;
+  if(u.protocol!=='https:') return 'Link harus memakai HTTPS dan menunjuk langsung ke file video (MP4/WebM/MOV).';
+  if(u.username||u.password) return 'Link dengan nama pengguna/kata sandi tidak didukung. Gunakan upload file.';
+  if(!/\.(mp4|webm|mov|m4v)$/i.test(u.pathname)) return 'Link itu bukan file video langsung. Link harus berakhiran .mp4, .webm, atau .mov (boleh ada tanda tanya di belakangnya). Link halaman platform tidak bisa diunduh atau dipotong — gunakan upload file.';
+  return null;
+}
+async function loadDirectLink(){
+  if(recording||loadingDirect)return;
+  const value=$('directLink').value.trim();
+  if(!value){setStatus('Tempel link file video langsung terlebih dahulu.');return}
+  const err=directLinkError(value);
+  if(err){setStatus(err);return}
+  const MAX=200*1024*1024;
+  loadingDirect=true; directAbort=new AbortController();
+  ['uploadTab','directTab','linkTab','directLink','loadDirect'].forEach(id=>$(id).disabled=true);
+  refreshView(); setStatus('Mengunduh video dari link… jangan tutup halaman.');
+  const timer=setTimeout(()=>directAbort.abort(),180000);
+  try{
+    const res=await fetch(value,{mode:'cors',credentials:'omit',redirect:'follow',signal:directAbort.signal});
+    if(!res.ok) throw new Error('http '+res.status);
+    if(res.url&&directLinkError(res.url)) throw new Error('redirect bukan file langsung');
+    const type=(res.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
+    if(type&&!type.startsWith('video/')&&type!=='application/octet-stream') throw new Error('tipe bukan video: '+type);
+    const declared=Number(res.headers.get('content-length'));
+    if(Number.isFinite(declared)&&declared>MAX) throw new Error('terlalu besar');
+    let blob;
+    if(res.body&&res.body.getReader){
+      const reader=res.body.getReader(), parts=[]; let total=0;
+      for(;;){ const {done,value:chunk}=await reader.read(); if(done)break;
+        total+=chunk.length; if(total>MAX){try{await reader.cancel()}catch{} throw new Error('terlalu besar')}
+        parts.push(chunk);
+        setStatus('Mengunduh video dari link… '+(total/1048576).toFixed(1)+' MB');
+      }
+      blob=new Blob(parts,{type:type||'video/mp4'});
+    }else{
+      blob=await res.blob();
+      if(blob.size>MAX) throw new Error('terlalu besar');
+    }
+    if(!blob.size) throw new Error('file kosong');
+    loadVideoBlob(blob);
+  }catch(e){
+    if(e&&e.name==='AbortError') setStatus('Pengunduhan dibatalkan atau terlalu lama. Coba link lain, atau upload filenya langsung.');
+    else if(e&&/terlalu besar/.test(e.message)) setStatus('Video dari link lebih besar dari 200 MB. Gunakan video yang lebih kecil, atau upload file yang sudah dipotong lebih pendek.');
+    else if(e&&/tipe bukan video|redirect bukan/.test(e.message)) setStatus(PLATFORM_MSG);
+    else if(e&&/^http /.test(e.message)) setStatus('Server link menolak atau file tidak ditemukan ('+e.message.replace('http ','kode ')+'). Periksa linknya, atau upload filenya langsung.');
+    else setStatus('Video dari link tidak bisa diambil browser. Servernya mungkin tidak mengizinkan akses langsung (CORS) atau jaringan bermasalah. Unduh file milik Anda dari sumbernya, lalu gunakan tab Upload video.');
+  }finally{
+    clearTimeout(timer); loadingDirect=false; directAbort=null;
+    ['uploadTab','directTab','linkTab','directLink','loadDirect'].forEach(id=>$(id).disabled=recording);
+    refreshView();
+  }
+}
+$('loadDirect').onclick=loadDirectLink;
+$('directLink').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();loadDirectLink()}});
 function setRecordingUI(on){
   recording=on;
-  ['uploadTab','linkTab','fileInput','start','duration','ytLink','showYoutube'].forEach(id=>$(id).disabled=on);
+  ['uploadTab','directTab','linkTab','fileInput','start','duration','ytLink','showYoutube','directLink','loadDirect'].forEach(id=>$(id).disabled=on);
   refreshView();
 }
 function seekTo(time){
@@ -194,8 +267,9 @@ $('makeClip').onclick=async()=>{
 };
 $('reset').onclick=()=>{
   cancelled=true; clearTimeout(stopTimer);
+  if(directAbort)directAbort.abort();
   if(mediaRecorder&&mediaRecorder.state!=='inactive')mediaRecorder.stop(); else setRecordingUI(false);
-  $('fileInput').value=''; $('ytLink').value=''; $('youtubeEmbed').hidden=true; $('youtubeEmbed').replaceChildren();
+  $('fileInput').value=''; $('ytLink').value=''; $('directLink').value=''; $('youtubeEmbed').hidden=true; $('youtubeEmbed').replaceChildren();
   $('start').value=0; $('duration').value=30; videoReady=false; v.pause(); v.onended=null; v.removeAttribute('src'); v.load();
   if(fileURL)URL.revokeObjectURL(fileURL); fileURL=null; clearOutput(); currentTab='upload'; refreshView(); setStatus('Pilih video untuk mulai.');
 };
