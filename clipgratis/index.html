@@ -29,6 +29,8 @@ input::placeholder{color:#999}
 .drop{border:1px dashed #555b64;border-radius:16px;padding:23px;text-align:center;color:#b9bbc1;cursor:pointer}
 .drop input{display:none}
 video{width:100%;max-height:340px;background:#000;border-radius:14px;margin-top:15px}
+.embed{margin-top:15px}.embed iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:14px;background:#000}
+button:disabled{opacity:.45;cursor:not-allowed}
 .controls{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
 label{display:block;color:#aeb1b8;font-size:13px;margin-bottom:6px}
 .field input{width:100%;background:#22252a;border:1px solid #393d45;border-radius:11px;color:#fff;padding:12px;font:inherit}
@@ -48,7 +50,7 @@ footer{color:#737780;text-align:center;padding:20px;border-top:1px solid #1b1d22
 <div class="eyebrow">ALAT POTONG VIDEO GRATIS</div>
 <h1>Ubah video panjang jadi<br><span>klip pendek</span></h1>
 <p class="sub">Pilih video dari perangkat, tentukan bagian yang ingin dipotong, lalu unduh hasilnya. Sederhana dan nyaman dipakai di HP.</p>
-<div class="tabs"><button class="tab active" id="uploadTab">Upload video</button><button class="tab" id="linkTab">Link YouTube</button></div>
+<div class="tabs"><button class="tab active" id="uploadTab" type="button">Upload video</button><button class="tab" id="linkTab" type="button">Link YouTube</button></div>
 <section class="panel" style="margin-top:0">
 <div id="uploadArea">
 <h2>📁 Pilih video dari perangkat</h2>
@@ -56,13 +58,15 @@ footer{color:#737780;text-align:center;padding:20px;border-top:1px solid #1b1d22
 </div>
 <div id="linkArea" hidden>
 <h2>🔗 Tempel link YouTube</h2>
-<div class="inputbox" style="margin:0"><input id="ytLink" type="url" placeholder="https://www.youtube.com/watch?v=..."></div>
-<p class="note" style="text-align:left;margin-bottom:0">Link YouTube belum dapat diproses langsung di versi gratis ini. Untuk menghindari layanan berbayar, unggah file video yang sudah Anda miliki. Gunakan hanya video yang Anda punya hak untuk edit.</p>
+<div class="inputbox" style="margin:0"><input id="ytLink" type="url" inputmode="url" autocomplete="url" placeholder="https://www.youtube.com/watch?v=..."></div>
+<div class="actions"><button class="secondary" id="showYoutube" type="button">Tampilkan preview</button></div>
+<div class="embed" id="youtubeEmbed" hidden></div>
+<p class="note" style="text-align:left;margin-bottom:0">Link hanya menampilkan preview resmi YouTube dan tidak dapat dipotong langsung di sini. Untuk membuat klip, unggah file video yang Anda miliki atau yang pemiliknya memberi izin untuk diedit.</p>
 </div>
 <video id="preview" controls playsinline hidden></video>
 <div class="controls" id="trimControls" hidden>
 <div class="field"><label for="start">Waktu mulai (detik)</label><input id="start" type="number" min="0" step="0.1" value="0"></div>
-<div class="field"><label for="duration">Durasi klip (detik)</label><input id="duration" type="number" min="1" step="0.1" value="30"></div>
+<div class="field"><label for="duration">Durasi klip (detik)</label><input id="duration" type="number" min="0.1" step="0.1" value="30"></div>
 </div>
 <div class="actions" style="margin-bottom:0"><button class="primary" id="makeClip" disabled>✂ Buat klip</button><button class="secondary" id="reset">Atur ulang</button></div>
 <div class="status" id="status" role="status">Pilih video untuk mulai.</div>
@@ -78,44 +82,122 @@ footer{color:#737780;text-align:center;padding:20px;border-top:1px solid #1b1d22
 <footer>ClipGratis • Alat sederhana, tanpa pembayaran dan tanpa akun.</footer>
 <script>
 const $=id=>document.getElementById(id);
-let fileURL=null, outputURL=null, mediaRecorder=null, chunks=[], stopTimer=null;
+const v=$('preview');
+let fileURL=null, outputURL=null, mediaRecorder=null, chunks=[], stopTimer=null, recording=false, cancelled=false, activeStream=null, videoReady=false, currentTab='upload';
 const setStatus=t=>$('status').textContent=t;
-$('uploadTab').onclick=()=>{ $('uploadTab').classList.add('active');$('linkTab').classList.remove('active');$('uploadArea').hidden=false;$('linkArea').hidden=true; };
-$('linkTab').onclick=()=>{ $('linkTab').classList.add('active');$('uploadTab').classList.remove('active');$('uploadArea').hidden=true;$('linkArea').hidden=false; };
-$('ytLink').addEventListener('change',()=>setStatus('Untuk saat ini, gunakan upload file video. Link YouTube tidak bisa dipotong langsung di browser ini.'));
+function refreshView(){
+  const upload=currentTab==='upload';
+  $('uploadTab').classList.toggle('active',upload); $('linkTab').classList.toggle('active',!upload);
+  $('uploadArea').hidden=!upload; $('linkArea').hidden=upload;
+  v.hidden=!(upload&&videoReady); $('trimControls').hidden=!(upload&&videoReady);
+  $('makeClip').hidden=!upload; $('makeClip').disabled=recording||!videoReady;
+  if(!upload) $('download').style.display='none';
+  else if(outputURL) $('download').style.display='block';
+}
+function showTab(tab){ if(recording)return; currentTab=tab; refreshView();
+  setStatus(tab==='link'?'Tempel link YouTube untuk melihat preview. Pemotongan tetap melalui upload file.':videoReady?'Video siap dipotong.':'Pilih video untuk mulai.'); }
+$('uploadTab').onclick=()=>showTab('upload');
+$('linkTab').onclick=()=>showTab('link');
+function youtubeID(value){
+  let u; try{u=new URL(value.trim())}catch{return null}
+  if(!['http:','https:'].includes(u.protocol)) return null;
+  const host=u.hostname.toLowerCase().replace(/^www\./,'');
+  let id=null;
+  if(host==='youtu.be') id=u.pathname.split('/').filter(Boolean)[0];
+  else if(['youtube.com','m.youtube.com','music.youtube.com','youtube-nocookie.com'].includes(host)){
+    const parts=u.pathname.split('/').filter(Boolean);
+    if(u.pathname==='/watch') id=u.searchParams.get('v');
+    else if(['shorts','embed','live'].includes(parts[0])) id=parts[1];
+  }
+  return /^[A-Za-z0-9_-]{11}$/.test(id||'')?id:null;
+}
+function showYoutube(){
+  const value=$('ytLink').value.trim(), box=$('youtubeEmbed');
+  if(!value){box.hidden=true;box.replaceChildren();setStatus('Tempel link YouTube terlebih dahulu.');return}
+  const id=youtubeID(value);
+  if(!id){box.hidden=true;box.replaceChildren();setStatus('Link YouTube tidak valid. Gunakan link watch, youtu.be, atau Shorts.');return}
+  const frame=document.createElement('iframe');
+  frame.src='https://www.youtube-nocookie.com/embed/'+id;
+  frame.title='Preview YouTube'; frame.loading='lazy'; frame.allowFullscreen=true;
+  frame.allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+  frame.referrerPolicy='strict-origin-when-cross-origin';
+  box.replaceChildren(frame); box.hidden=false;
+  setStatus('Preview YouTube tampil. Untuk memotong, gunakan tab Upload video dan file yang Anda miliki atau diberi izin.');
+}
+$('showYoutube').onclick=showYoutube;
+$('ytLink').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();showYoutube()}});
+$('ytLink').addEventListener('change',showYoutube);
+function clearOutput(){ if(outputURL)URL.revokeObjectURL(outputURL); outputURL=null; $('download').style.display='none'; $('downloadLink').removeAttribute('href'); }
 $('fileInput').onchange=e=>{
- const f=e.target.files[0];if(!f)return;
- if(fileURL)URL.revokeObjectURL(fileURL);fileURL=URL.createObjectURL(f);
- $('preview').src=fileURL;$('preview').hidden=false;$('trimControls').hidden=false;$('makeClip').disabled=false;
- $('preview').onloadedmetadata=()=>{ $('duration').max=Math.max(1,$('preview').duration);$('start').max=Math.max(0,$('preview').duration-1);setStatus('Video siap. Durasi video: '+$('preview').duration.toFixed(1)+' detik.'); };
- $('download').style.display='none';
+  const f=e.target.files[0]; if(!f)return;
+  if(f.type&&!f.type.startsWith('video/')){setStatus('File yang dipilih bukan video.');e.target.value='';return}
+  clearOutput(); videoReady=false; refreshView();
+  if(fileURL)URL.revokeObjectURL(fileURL); fileURL=URL.createObjectURL(f);
+  v.onloadedmetadata=()=>{
+    if(!Number.isFinite(v.duration)||v.duration<=0){setStatus('Durasi video tidak dapat dibaca. Coba file video lain.');return}
+    videoReady=true; $('start').value=0; $('start').max=Math.max(0,v.duration-0.1);
+    $('duration').max=v.duration; $('duration').value=Math.min(30,v.duration);
+    refreshView(); setStatus('Video siap. Durasi video: '+v.duration.toFixed(1)+' detik.');
+  };
+  v.onerror=()=>{videoReady=false;refreshView();setStatus('Video tidak dapat dibuka browser ini. Coba MP4 atau WebM lain.')};
+  v.src=fileURL; v.load(); setStatus('Memuat video…');
 };
+function setRecordingUI(on){
+  recording=on;
+  ['uploadTab','linkTab','fileInput','start','duration','ytLink','showYoutube'].forEach(id=>$(id).disabled=on);
+  refreshView();
+}
+function seekTo(time){
+  return new Promise((resolve,reject)=>{
+    if(Math.abs(v.currentTime-time)<0.01&&v.readyState>=2){resolve();return}
+    const timer=setTimeout(()=>{cleanup();reject(new Error('seek timeout'))},8000);
+    const cleanup=()=>{clearTimeout(timer);v.removeEventListener('seeked',done);v.removeEventListener('error',fail)};
+    const done=()=>{cleanup();resolve()}, fail=()=>{cleanup();reject(new Error('seek error'))};
+    v.addEventListener('seeked',done); v.addEventListener('error',fail); v.currentTime=time;
+  });
+}
+function stopRecording(){ clearTimeout(stopTimer); stopTimer=null; v.pause(); if(mediaRecorder&&mediaRecorder.state!=='inactive')mediaRecorder.stop(); }
 $('makeClip').onclick=async()=>{
- const v=$('preview'), start=Math.max(0,Number($('start').value)||0), dur=Math.max(1,Number($('duration').value)||1);
- if(!v.src||!Number.isFinite(v.duration)){setStatus('Pilih video terlebih dahulu.');return}
- if(start>=v.duration){setStatus('Waktu mulai melebihi durasi video.');return}
- const actual=Math.min(dur,v.duration-start);
- const stream=v.captureStream?v.captureStream():v.mozCaptureStream?v.mozCaptureStream():null;
- if(!stream){setStatus('Browser ini belum mendukung pemotongan video. Coba Chrome terbaru.');return}
- const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported(x));
- if(!mime){setStatus('Perekam video tidak didukung browser ini.');return}
- if(outputURL)URL.revokeObjectURL(outputURL);chunks=[];v.pause();v.currentTime=start;
- await new Promise(resolve=>{const fn=()=>{v.removeEventListener('seeked',fn);resolve()};v.addEventListener('seeked',fn);});
- try{mediaRecorder=new MediaRecorder(stream,{mimeType:mime});}catch(e){setStatus('Tidak bisa memulai perekaman di browser ini.');return}
- mediaRecorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
- mediaRecorder.onstop=()=>{
-  const blob=new Blob(chunks,{type:mime});outputURL=URL.createObjectURL(blob);
-  $('downloadLink').href=outputURL;$('downloadLink').download='klip-gratis.webm';$('download').style.display='block';
-  setStatus('Selesai! Klip siap diunduh.');
-  stream.getTracks().forEach(t=>t.stop());v.pause();
- };
- mediaRecorder.start();v.play().then(()=>setStatus('Sedang membuat klip… jangan pindah halaman.'));
- stopTimer=setTimeout(()=>{v.pause();if(mediaRecorder.state!=='inactive')mediaRecorder.stop()},actual*1000);
- v.onended=()=>{clearTimeout(stopTimer);if(mediaRecorder&&mediaRecorder.state!=='inactive')mediaRecorder.stop()};
+  if(recording)return;
+  const start=Number($('start').value), dur=Number($('duration').value);
+  if(!videoReady||!Number.isFinite(v.duration)){setStatus('Pilih video terlebih dahulu.');return}
+  if(!Number.isFinite(start)||start<0){setStatus('Waktu mulai harus 0 detik atau lebih.');return}
+  if(!Number.isFinite(dur)||dur<=0){setStatus('Durasi klip harus lebih dari 0 detik.');return}
+  if(start>=v.duration){setStatus('Waktu mulai melebihi durasi video.');return}
+  if(typeof MediaRecorder==='undefined'||!(v.captureStream||v.mozCaptureStream)){setStatus('Browser ini belum mendukung pemotongan video. Coba Chrome atau Edge terbaru.');return}
+  const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported(x));
+  if(!mime){setStatus('Perekam WebM tidak didukung browser ini. Coba Chrome atau Edge terbaru.');return}
+  const actual=Math.min(dur,v.duration-start); cancelled=false; clearOutput(); chunks=[]; setRecordingUI(true);
+  try{
+    v.pause(); await seekTo(start);
+    activeStream=v.captureStream?v.captureStream():v.mozCaptureStream();
+    if(!activeStream||!activeStream.getVideoTracks().length) throw new Error('no video track');
+    mediaRecorder=new MediaRecorder(activeStream,{mimeType:mime});
+  }catch(e){ setRecordingUI(false); setStatus('Tidak bisa memulai perekaman di browser ini. Coba Chrome atau Edge terbaru.'); return; }
+  mediaRecorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  mediaRecorder.onerror=()=>{cancelled=true;stopRecording();setStatus('Perekaman gagal. Coba lagi dengan video yang lebih pendek.')};
+  mediaRecorder.onstop=()=>{
+    clearTimeout(stopTimer); v.onended=null;
+    if(activeStream)activeStream.getTracks().forEach(t=>t.stop()); activeStream=null; mediaRecorder=null; setRecordingUI(false);
+    if(cancelled)return;
+    const blob=new Blob(chunks,{type:mime});
+    if(!blob.size){setStatus('Hasil klip kosong. Coba lagi di Chrome atau Edge terbaru.');return}
+    outputURL=URL.createObjectURL(blob); $('downloadLink').href=outputURL; $('downloadLink').download='klip-gratis.webm';
+    $('download').style.display='block'; setStatus('Selesai! Klip '+actual.toFixed(1)+' detik siap diunduh.');
+  };
+  v.onended=()=>stopRecording();
+  try{
+    mediaRecorder.start(250); await v.play();
+    setStatus('Sedang membuat klip… jangan pindah halaman.');
+    stopTimer=setTimeout(stopRecording,actual*1000+150);
+  }catch(e){ cancelled=true; stopRecording(); setStatus('Video tidak bisa diputar untuk direkam. Ketuk video sekali, lalu coba lagi.'); }
 };
 $('reset').onclick=()=>{
- clearTimeout(stopTimer);if(mediaRecorder&&mediaRecorder.state!=='inactive')mediaRecorder.stop();
- $('fileInput').value='';$('preview').pause();$('preview').removeAttribute('src');$('preview').load();$('preview').hidden=true;$('trimControls').hidden=true;$('makeClip').disabled=true;$('download').style.display='none';
- if(fileURL)URL.revokeObjectURL(fileURL);if(outputURL)URL.revokeObjectURL(outputURL);fileURL=outputURL=null;setStatus('Pilih video untuk mulai.');
+  cancelled=true; clearTimeout(stopTimer);
+  if(mediaRecorder&&mediaRecorder.state!=='inactive')mediaRecorder.stop(); else setRecordingUI(false);
+  $('fileInput').value=''; $('ytLink').value=''; $('youtubeEmbed').hidden=true; $('youtubeEmbed').replaceChildren();
+  $('start').value=0; $('duration').value=30; videoReady=false; v.pause(); v.onended=null; v.removeAttribute('src'); v.load();
+  if(fileURL)URL.revokeObjectURL(fileURL); fileURL=null; clearOutput(); currentTab='upload'; refreshView(); setStatus('Pilih video untuk mulai.');
 };
+refreshView();
 </script></body></html>
