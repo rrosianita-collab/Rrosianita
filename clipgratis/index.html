@@ -65,9 +65,9 @@ footer{color:#737780;text-align:center;padding:20px;border-top:1px solid #1b1d22
 <div id="linkArea" hidden>
 <h2>🔗 Tempel link YouTube</h2>
 <div class="inputbox" style="margin:0"><input id="ytLink" type="url" inputmode="url" autocomplete="url" placeholder="https://www.youtube.com/watch?v=..."></div>
-<div class="actions"><button class="secondary" id="showYoutube" type="button">Tampilkan preview</button></div>
+<div class="actions"><button class="secondary" id="showYoutube" type="button">Tampilkan preview</button><button class="primary" id="chooseOriginal" type="button">Pilih video asli untuk dipotong</button></div>
 <div class="embed" id="youtubeEmbed" hidden></div>
-<p class="note" style="text-align:left;margin-bottom:0">YouTube tidak mengizinkan situs ini mengambil dan memotong video langsung dari link. Jika video itu milik Anda, buka <a href="https://studio.youtube.com/" target="_blank" rel="noopener noreferrer" style="color:#b7f4e7">YouTube Studio</a>, unduh file video asli melalui fitur unduh yang tersedia di akun Anda, lalu kembali ke tab Upload video untuk memotongnya. Anda juga bisa memilih file video yang sudah tersimpan di HP.</p>
+<p class="note" style="text-align:left;margin-bottom:0">Link YouTube bisa ditampilkan sebagai preview, tetapi tidak bisa langsung diubah menjadi file unduhan oleh situs ini. Untuk memotong video milik Anda: unduh video asli melalui <a href="https://studio.youtube.com/" target="_blank" rel="noopener noreferrer" style="color:#b7f4e7">YouTube Studio</a>, lalu ketuk tombol <b>Pilih video asli untuk dipotong</b> dan pilih file dari HP. Setelah itu atur waktu mulai dan durasi, lalu ketuk Buat klip dan Unduh klip.</p>
 </div>
 <video id="preview" controls playsinline hidden></video>
 <div class="controls" id="trimControls" hidden>
@@ -136,6 +136,7 @@ function showYoutube(){
   setStatus('Preview YouTube tampil. Untuk memotong, gunakan tab Upload video dan file yang Anda miliki atau diberi izin.');
 }
 $('showYoutube').onclick=showYoutube;
+$('chooseOriginal').onclick=()=>{showTab('upload');$('fileInput').click()};
 $('ytLink').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();showYoutube()}});
 $('ytLink').addEventListener('change',showYoutube);
 function clearOutput(){ if(outputURL)URL.revokeObjectURL(outputURL); outputURL=null; $('download').style.display='none'; $('downloadLink').removeAttribute('href'); }
